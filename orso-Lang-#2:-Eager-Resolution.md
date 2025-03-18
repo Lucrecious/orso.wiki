@@ -54,7 +54,7 @@ Personally, I like the post-fix operators but the reason it's not implemented is
 
 orso is meant to be minimal code volume wise. Adding postfix operator would add an extra type of expression that cannot really be represented efficiently with any of the other types of expressions. It would need its own type of AST node and it's own code generation for both the virtual machine *and* the C representation.
 
-The prefix operator, on the other hand, can be easily transformed from `++x` to `x += 1`. In fact, `++x` is unknown to the orso AST - during parse-time. `++x` is treated as unary node, and then there's a special if-condition that catches the `++` operator, and immediately converts it into `x += 1`, which is already handled by the compiler pipeline. This was *literally* like ~10 lines of *new* code.
+The prefix operator, on the other hand, can be easily transformed from `++x` to `x += 1`. In fact, `++x` is unknown to the orso AST. During parse-time, `++x` is treated as unary node, and then there's a special if-condition that catches the `++` operator, and immediately converts it into `x += 1`, which is already handled by the compiler pipeline. This was *literally* like ~10 lines of *new* code.
 
 Look, this is where unary operations are parsed in the parser.
 
@@ -99,7 +99,7 @@ They all do what you think, and the logical ones still short-circuit the right h
 These were not ~10 lines of code to implement but they're convenient enough that it was worth the 100s of lines it added to the codebase.
 
 ### Branch-Scope Declarations and Expressions
-You can scope declarations and expressions to if/white expressions by listing them before the condition
+You can scope declarations and expressions to if/while expressions by listing them before the condition
 ```odin
 if sum := calc_sum(args); sum > threshold then
 	printint(sum)
@@ -246,7 +246,7 @@ add :: (a: [2]!u, b: [2]u) -> [2]u {
 };
 ```
 
-The `!u` declares a type constant called `u` that must be resolved at compile-time at the function's call-site. This is what orso calls an "inferred type declaration", and if its present in an argument list for a function definition, it can be used as a regular constant variable anywhere in the function definition.
+The `!u` declares a type constant called `u` that must be resolved at compile-time at the function's call-site. This is what orso calls an "inferred type declaration", and if it's present in an argument list for a function definition, it can be used as a regular constant variable anywhere in the function definition.
 
 What's important about the placement of the `!u` is that it determines how the `u` type is inferred for the rest of the function. And thus it combos nicely with the implicit types once the function definition is inferred.
 
@@ -494,11 +494,11 @@ For a signature like this: `append :: (&[10]!u, u)` the type pattern for `u` wou
 
 If a function is found to be inferred, then resolution for that function stops immediately, and instead it's marked as an inferred function type for when it might be called later.
 
-That's it for resolving inferred function declarations. The resolution for them pretty much does nothing and dips out immediately. This a rare case where the `resolve_expression` function returns a node with a bunch of unresolved types... The way I reconcile this is by considering the function definition as resolved to a special type, called an "inferred function". This is a type that is only available at compile-time to the static analyzer, which means it's a constant-only expression, you cannot pass around an "inferred function" at run-time.
+That's it for resolving inferred function declarations. The resolution for them pretty much does nothing and dips out immediately. This a rare case where the `resolve_expression` function returns a node with a bunch of unresolved types... The way I reconcile this is by considering the function definition as resolved to a special type called an "inferred function". This is a type that is only available at compile-time to the static analyzer, which means it's a constant-only expression, you cannot pass around an "inferred function" at run-time.
 
 Now, the next part of the resolution happens at the call-site for the inferred function definition.
 
-The very first thing that happens during call resolution, is (1) figure out what type of `callee` is. "callee" is how I refer to the expression that is being called. Then immediately after, (2) I check if the callee is an inferred function type and is (3) also referring to a constant expression to dip out if it isn't a constant. If that's good, (4) the analyzer tries to realize the function. If (5) that succeeds, and then we simply (6) replace the callee we process for this call expression with the realized function definition instead, and continue resolving the call as usual.
+The very first thing that happens during call resolution, is (1) figure out the type of the `callee` is. "callee" is how I refer to the expression that is being called. Then immediately after, (2) I check if the callee is an inferred function type and is (3) also referring to a constant expression to dip out if it isn't a constant. If that's good, (4) the analyzer tries to realize the function. If (5) that succeeds, and then we simply (6) replace the callee we process for this call expression with the realized function definition instead, and continue resolving the call as usual.
 
 Here's how that looks like
 ```c
@@ -665,7 +665,7 @@ unless (had_error) {
 }
 ```
 
-And that's it! That's pretty all the new code I need to write to implement generics within orso. I'm pretty happy with how little changes I needed to make to the entire compiler pipeline, it was pretty much all in the static analyzer.
+And that's it! That's pretty much all the new code I needed to write to implement generics within orso. I'm pretty happy with how little changes I needed to make to the entire compiler pipeline, it was pretty much all in just two parts of the static analyzer.
 
 For codegen, if I encounter an inferred function type, I just skip it, and instead generate code for its copies.
 
